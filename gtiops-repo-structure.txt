@@ -1,0 +1,16 @@
+gitops-poc/
+├── app/                    # Simple app + Dockerfile
+│   ├── main.py             # Flask/HTTP app that prints version/env
+│   └── Dockerfile
+├── k8s/                    # Kustomize manifests (ArgoCD-friendly)
+│   ├── base/
+│   │   ├── deployment.yaml
+│   │   ├── service.yaml
+│   │   └── kustomization.yaml
+│   └── production/
+│       └── kustomization.yaml  # Where image tag & replicas live
+├── tekton/
+│   ├── build-pipeline.yaml   # Pipeline 1: clone → build → push to ACR
+│   └── deploy-pipeline.yaml  # Pipeline 2: update Git → commit → push
+└── argocd/
+    └── application.yaml      # ArgoCD app pointing to k8s/production

@@ -1,0 +1,43 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: build-pipeline
+spec:
+  workspaces:
+    - name: shared-workspace
+  params:
+    - name: IMAGE_URL
+      type: string
+    - name: IMAGE_TAG
+      type: string
+  tasks:
+    - name: fetch-repo
+      taskRef:
+        name: git-clone
+        kind: ClusterTask
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+      params:
+        - name: url
+          value: $(params.REPO_URL)
+        - name: revision
+          value: main
+
+    - name: build-push
+      taskRef:
+        name: kaniko
+        kind: ClusterTask
+      runAfter: [fetch-repo]
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+      params:
+        - name: IMAGE
+          value: "$(params.IMAGE_URL):$(params.IMAGE_TAG)"
+        - name: DOCKERFILE
+          value: app/Dockerfile
+        - name: CONTEXT
+          value: app
+        - name: EXTRA_ARGS
+          value: ["--skip-tls-verify"] # Replace with ACR cert in prod

@@ -1,0 +1,42 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: deploy-pipeline
+spec:
+  workspaces:
+    - name: shared-workspace
+  params:
+    - name: IMAGE_URL
+      type: string
+    - name: IMAGE_TAG
+      type: string
+    - name: GIT_USER
+      type: string
+    - name: GIT_EMAIL
+      type: string
+  tasks:
+    - name: update-manifest
+      taskSpec:
+        steps:
+          - name: git-update
+            image: alpine/git:latest
+            script: |
+              #!/usr/bin/env sh
+              set -e
+              apk add --no-cache openssh-client kustomize
+              eval $(ssh-agent)
+              ssh-add /workspace/ssh/git-ssh
+              git config --global user.email "$(params.GIT_EMAIL)"
+              git config --global user.name "$(params.GIT_USER)"
+              git clone git@github.com:$(org)/$(repo).git /workspace/manifests
+              cd /workspace/manifests/k8s/production
+              kustomize edit set image $(params.IMAGE_URL)=$(params.IMAGE_URL):$(params.IMAGE_TAG)
+              git add kustomization.yaml
+              git commit -m "Release $(params.IMAGE_TAG)"
+              git push origin main
+        workspaces:
+          - name: ssh
+            description: SSH key for Git push
+      workspaces:
+        - name: ssh
+          workspace: shared-workspace

@@ -1,42 +1,81 @@
+# tekton/deploy-pipeline.yaml
+# ✅ Inline taskSpec - no external dependencies
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: deploy-pipeline
+  namespace: tekton-pipelines
 spec:
   workspaces:
-    - name: shared-workspace
+    - name: git-ssh-creds
+      description: SSH credentials for Git operations
   params:
     - name: IMAGE_URL
       type: string
     - name: IMAGE_TAG
       type: string
-    - name: GIT_USER
+    - name: GIT_REPO
       type: string
-    - name: GIT_EMAIL
+    - name: GIT_BRANCH
       type: string
+      default: "main"
+    - name: GIT_USER_NAME
+      type: string
+      default: "Tekton CI Bot"
+    - name: GIT_USER_EMAIL
+      type: string
+      default: "ci-bot@your-org.com"
+    - name: KUSTOMIZE_PATH
+      type: string
+      default: "k8s/production"
   tasks:
-    - name: update-manifest
+    - name: update-kustomize-image
       taskSpec:
+        workspaces:
+          - name: git-creds
+        params:
+          - name: image-url
+          - name: image-tag
+          - name: git-repo
+          - name: git-branch
+          - name: user-name
+          - name: user-email
+          - name: kustomize-path
         steps:
           - name: git-update
-            image: alpine/git:latest
+            image: alpine/git:2.43.0
             script: |
               #!/usr/bin/env sh
               set -e
               apk add --no-cache openssh-client kustomize
-              eval $(ssh-agent)
-              ssh-add /workspace/ssh/git-ssh
-              git config --global user.email "$(params.GIT_EMAIL)"
-              git config --global user.name "$(params.GIT_USER)"
-              git clone git@github.com:$(org)/$(repo).git /workspace/manifests
-              cd /workspace/manifests/k8s/production
-              kustomize edit set image $(params.IMAGE_URL)=$(params.IMAGE_URL):$(params.IMAGE_TAG)
+              mkdir -p ~/.ssh
+              cp /workspace/git-creds/ssh-privatekey ~/.ssh/id_rsa
+              chmod 600 ~/.ssh/id_rsa
+              ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null || true
+              git config --global user.email "$(params.user-email)"
+              git config --global user.name "$(params.user-name)"
+              git clone $(params.git-repo) /tmp/manifests
+              cd /tmp/manifests/$(params.kustomize-path)
+              kustomize edit set image gitops-poc=$(params.image-url):$(params.image-tag)
               git add kustomization.yaml
-              git commit -m "Release $(params.IMAGE_TAG)"
-              git push origin main
-        workspaces:
-          - name: ssh
-            description: SSH key for Git push
+              git commit -m "chore: update image to $(params.image-tag) [skip ci]"
+              git push origin $(params.git-branch)
       workspaces:
-        - name: ssh
-          workspace: shared-workspace
+        - name: git-creds
+          workspace: git-ssh-creds
+      params:
+        - name: image-url
+          value: "$(params.IMAGE_URL)"
+        - name: image-tag
+          value: "$(params.IMAGE_TAG)"
+        - name: git-repo
+          value: "$(params.GIT_REPO)"
+        - name: git-branch
+          value: "$(params.GIT_BRANCH)"
+        - name: user-name
+          value: "$(params.GIT_USER_NAME)"
+        - name: user-email
+          value: "$(params.GIT_USER_EMAIL)"
+        - name: kustomize-path
+          value: "$(params.KUSTOMIZE_PATH)"
+

@@ -36,6 +36,7 @@ spec:
       taskRef:
         name: git-clone
         kind: ClusterTask
+        apiVersion: tekton.dev/v1
       workspaces:
         - name: output
           workspace: shared-workspace
@@ -54,6 +55,7 @@ spec:
       taskRef:
         name: kaniko
         kind: ClusterTask
+        apiVersion: tekton.dev/v1
       runAfter:
         - fetch-repo
       workspaces:

@@ -1,8 +1,8 @@
 # tekton/build-pipeline.yaml
-# ✅ ClusterTask syntax - works without Hub Resolver
+# ✅ ClusterTask syntax - NO resolver: hub
 apiVersion: tekton.dev/v1
 kind: Pipeline
-metadata:
+meta
   name: build-pipeline
   namespace: tekton-pipelines
 spec:

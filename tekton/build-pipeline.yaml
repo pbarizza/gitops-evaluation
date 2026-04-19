@@ -2,7 +2,7 @@
 # ✅ ClusterTask syntax - NO resolver: hub
 apiVersion: tekton.dev/v1
 kind: Pipeline
-meta
+metadata:
   name: build-pipeline
   namespace: tekton-pipelines
 spec:

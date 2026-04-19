@@ -1,50 +1,21 @@
+# tekton/build-pipeline.yaml - MINIMAL VALID VERSION
 apiVersion: tekton.dev/v1
 kind: Pipeline
-metadata:
+meta
   name: build-pipeline
   namespace: tekton-pipelines
 spec:
-  workspaces:
-    - name: shared-workspace
-    - name: dockerconfig
   params:
-    - name: IMAGE_URL
+    - name: message
       type: string
-    - name: IMAGE_TAG
-      type: string
-    - name: REPO_URL
-      type: string
-    - name: REPO_REVISION
-      type: string
-      default: "main"
+      default: "Hello Tekton"
   tasks:
-    - name: fetch-repo
+    - name: echo-task
       taskRef:
         name: git-clone
         kind: ClusterTask
-      workspaces:
-        - name: output
-          workspace: shared-workspace
       params:
         - name: url
-          value: "$(params.REPO_URL)"
+          value: "https://github.com/pbarizza/gitops-evaluation.git"
         - name: revision
-          value: "$(params.REPO_REVISION)"
-    - name: build-and-push
-      taskRef:
-        name: kaniko
-        kind: ClusterTask
-      runAfter:
-        - fetch-repo
-      workspaces:
-        - name: source
-          workspace: shared-workspace
-        - name: dockerconfig
-          workspace: dockerconfig
-      params:
-        - name: IMAGE
-          value: "$(params.IMAGE_URL):$(params.IMAGE_TAG)"
-        - name: DOCKERFILE
-          value: app/Dockerfile
-        - name: CONTEXT
-          value: app
+          value: "main"

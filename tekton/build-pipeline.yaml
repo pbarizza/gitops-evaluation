@@ -1,21 +1,77 @@
-# tekton/build-pipeline.yaml - MINIMAL VALID VERSION
+# tekton/build-pipeline.yaml
+# Full CI pipeline: clone repo → build image → push to Alibaba ACR
+# Uses ClusterTask syntax (no resolver dependency)
+# Validated YAML: metadata field, proper array formatting
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: build-pipeline
   namespace: tekton-pipelines
 spec:
+  workspaces:
+    - name: shared-workspace
+      description: Workspace for sharing source code between tasks
+    - name: dockerconfig
+      description: Docker config for ACR authentication
   params:
-    - name: message
+    - name: IMAGE_URL
       type: string
-      default: "Hello Tekton"
+      description: Alibaba Container Registry repository URL
+      default: "registry.cn-hangzhou.aliyuncs.com/your-namespace/gitops-poc"
+    - name: IMAGE_TAG
+      type: string
+      description: Image tag to build and push
+      default: "latest"
+    - name: REPO_URL
+      type: string
+      description: Git repository URL to clone
+      default: "https://github.com/pbarizza/gitops-evaluation.git"
+    - name: REPO_REVISION
+      type: string
+      description: Git branch/tag/commit to build
+      default: "main"
   tasks:
-    - name: echo-task
+    # Task 1: Clone the source repository
+    - name: fetch-repo
       taskRef:
         name: git-clone
         kind: ClusterTask
+      workspaces:
+        - name: output
+          workspace: shared-workspace
       params:
         - name: url
-          value: "https://github.com/pbarizza/gitops-evaluation.git"
+          value: "$(params.REPO_URL)"
         - name: revision
-          value: "main"
+          value: "$(params.REPO_REVISION)"
+        - name: subdirectory
+          value: ""
+        - name: deleteExisting
+          value: "true"
+
+    # Task 2: Build container image with Kaniko and push to ACR
+    - name: build-and-push
+      taskRef:
+        name: kaniko
+        kind: ClusterTask
+      runAfter:
+        - fetch-repo
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+        - name: dockerconfig
+          workspace: dockerconfig
+      params:
+        - name: IMAGE
+          value: "$(params.IMAGE_URL):$(params.IMAGE_TAG)"
+        - name: DOCKERFILE
+          value: "app/Dockerfile"
+        - name: CONTEXT
+          value: "app"
+        - name: EXTRA_ARGS
+          value:
+            - "--skip-tls-verify"
+            - "--cache=true"
+            - "--cache-dir=/workspace"
+        - name: VERBOSITY
+          value: "1"

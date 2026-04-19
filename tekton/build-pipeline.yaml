@@ -1,37 +1,55 @@
+# tekton/build-pipeline.yaml (ClusterTask version)
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
   name: build-pipeline
+  namespace: tekton-pipelines
 spec:
   workspaces:
     - name: shared-workspace
+      description: Workspace for sharing data between tasks
+    - name: dockerconfig
+      description: Docker config for registry auth
   params:
     - name: IMAGE_URL
       type: string
+      description: Container registry URL
     - name: IMAGE_TAG
       type: string
+      description: Image tag
+    - name: REPO_URL
+      type: string
+      description: Git repository URL
+    - name: REPO_REVISION
+      type: string
+      description: Git revision to clone
+      default: "main"
   tasks:
     - name: fetch-repo
       taskRef:
         name: git-clone
-        kind: ClusterTask
+        kind: ClusterTask  # ✅ Traditional syntax
       workspaces:
         - name: output
           workspace: shared-workspace
       params:
         - name: url
-          value: $(params.REPO_URL)
+          value: "$(params.REPO_URL)"  # ✅ Proper param reference
         - name: revision
-          value: main
+          value: "$(params.REPO_REVISION)"
+        - name: subdirectory
+          value: ""
 
-    - name: build-push
+    - name: build-and-push
       taskRef:
         name: kaniko
-        kind: ClusterTask
+        kind: ClusterTask  # ✅ Traditional syntax
       runAfter: [fetch-repo]
       workspaces:
         - name: source
           workspace: shared-workspace
+        - name: dockerconfig
+          workspace: dockerconfig  # ✅ Separate workspace for docker config
       params:
         - name: IMAGE
           value: "$(params.IMAGE_URL):$(params.IMAGE_TAG)"
@@ -40,4 +58,5 @@ spec:
         - name: CONTEXT
           value: app
         - name: EXTRA_ARGS
-          value: ["--skip-tls-verify"] # Replace with ACR cert in prod
+          value: ["--skip-tls-verify"]
+
